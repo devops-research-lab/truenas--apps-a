@@ -1,8 +1,4 @@
 name: Apps Test Suite
-
-on:
-  pull_request: {}
-
 jobs:
   changed-files:
     name: Generate matrix
@@ -11,29 +7,28 @@ jobs:
       changed-apps: ${{ steps.changed-apps.outputs.changed-apps }}
       change-count: ${{ steps.changed-apps.outputs.change-count }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Get changed files
+      id: changed-files-json
+      uses: tj-actions/changed-files@v44
+      with:
+        json: true
+    - name: Setup Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+    - name: Matrix Output
+      id: changed-apps
+      env:
+        CHANGED_FILES: ${{ steps.changed-files-json.outputs.all_changed_files }}
+      run: 'out=$(python3 .github/scripts/changed_apps.py)
 
-      - name: Get changed files
-        id: changed-files-json
-        uses: tj-actions/changed-files@v44
-        with:
-          json: true
+        echo "changed-apps=${out}" >> $GITHUB_OUTPUT
 
-      - name: Setup Python
-        uses: actions/setup-python@v4
-        with:
-          python-version: "3.11"
+        echo "change-count=$(echo "${out}" | jq -r ''.include | length'')" >> $GITHUB_OUTPUT
 
-      - name: Matrix Output
-        id: changed-apps
-        env:
-          CHANGED_FILES: ${{ steps.changed-files-json.outputs.all_changed_files }}
-        run: |
-          out=$(python3 .github/scripts/changed_apps.py)
-          echo "changed-apps=${out}" >> $GITHUB_OUTPUT
-          echo "change-count=$(echo "${out}" | jq -r '.include | length')" >> $GITHUB_OUTPUT
-
+        '
   run-apps:
     name: Run Docker Compose Render/Install
     needs: changed-files
@@ -44,17 +39,22 @@ jobs:
       fail-fast: false
       max-parallel: 10
     steps:
-      - name: Environment Information
-        run: |
-          echo "====== Docker Info ======"
-          docker info
-          echo "========================="
+    - name: Environment Information
+      run: 'echo "====== Docker Info ======"
 
-      - name: Checkout
-        uses: actions/checkout@v4
+        docker info
 
-      - name: Test
-        shell: bash
-        run: |
-          echo "Testing [${{matrix.train}}/${{matrix.app}}/templates/test_values/${{matrix.test_file}}]"
-          python3 ./.github/scripts/ci.py --train ${{matrix.train}} --app ${{matrix.app}} --test-file ${{matrix.test_file}}
+        echo "========================="
+
+        '
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Test
+      shell: bash
+      run: 'echo "Testing [${{matrix.train}}/${{matrix.app}}/templates/test_values/${{matrix.test_file}}]"
+
+        python3 ./.github/scripts/ci.py --train ${{matrix.train}} --app ${{matrix.app}} --test-file ${{matrix.test_file}}
+
+        '
+'on':
+  workflow_dispatch: null
